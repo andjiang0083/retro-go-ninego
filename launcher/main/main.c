@@ -246,15 +246,16 @@ static void retro_loop(void)
             }
         }
 
-        // Long-press handlers (checked before menu to avoid blocking)
-        // Emergency: hold OPTION for 3 seconds → shutdown
-        // IMU toggle: hold X (RIGHT) for 1 second → toggle IMU
+        // Long-press handlers
         {
             static int64_t opt_press_start = 0;
             static int64_t x_press_start = 0;
+            static int64_t menu_press_start = 0;
             static bool opt_handled = false;
             static bool x_handled = false;
+            static bool menu_handled = false;
 
+            // OPTION hold 3s → emergency shutdown
             if (gui.joystick & RG_KEY_OPTION)
             {
                 if (!opt_press_start)
@@ -274,6 +275,7 @@ static void retro_loop(void)
                 opt_press_start = 0;
             }
 
+            // X hold 1s → toggle IMU
             if (gui.joystick & RG_KEY_X)
             {
                 if (!x_press_start)
@@ -294,18 +296,46 @@ static void retro_loop(void)
             {
                 x_press_start = 0;
             }
+
+            // MENU hold 1s → sleep
+            if (gui.joystick & RG_KEY_MENU)
+            {
+                if (!menu_press_start)
+                {
+                    menu_press_start = rg_system_timer();
+                    menu_handled = false;
+                }
+                else if (!menu_handled && rg_system_timer() - menu_press_start > 1000000)
+                {
+                    menu_handled = true;
+                    int bl = rg_display_get_backlight();
+                    rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
+                    rg_input_wait_for_key(RG_KEY_ANY, true, -1);
+                    rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
+                    redraw_pending = true;
+                }
+            }
+            else
+            {
+                menu_press_start = 0;
+            }
         }
 
-        if (joystick & (RG_KEY_MENU|RG_KEY_OPTION))
+        // Short press: OPTION → options menu, MENU → sleep
+        if (joystick == RG_KEY_OPTION)
         {
-            if (joystick == RG_KEY_MENU)
-                rg_gui_about_menu();
-            else
-                rg_gui_options_menu();
-
+            rg_gui_options_menu();
             gui_update_theme();
             gui_save_config();
             rg_settings_commit();
+            redraw_pending = true;
+        }
+        else if (joystick == RG_KEY_MENU)
+        {
+            int bl = rg_display_get_backlight();
+            rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
+            rg_input_wait_for_key(RG_KEY_ANY, true, -1);
+            rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
             redraw_pending = true;
         }
 
@@ -462,6 +492,23 @@ void event_handler(int event, void *arg)
         gui_redraw();
 }
 
+static rg_gui_event_t shutdown_cb(rg_gui_option_t *option, rg_gui_event_t event)
+{
+    if (event == RG_DIALOG_ENTER)
+    {
+        if (rg_gui_confirm(_("Shutdown system?"), NULL, false))
+            rg_system_shutdown();
+    }
+    return RG_DIALOG_VOID;
+}
+
+static rg_gui_event_t about_cb(rg_gui_option_t *option, rg_gui_event_t event)
+{
+    if (event == RG_DIALOG_ENTER)
+        rg_gui_about_menu();
+    return RG_DIALOG_VOID;
+}
+
 static void options_handler(rg_gui_option_t *dest)
 {
     const rg_gui_option_t options[] = {
@@ -474,6 +521,9 @@ static void options_handler(rg_gui_option_t *dest)
         {0, _("File server"),  "-", RG_DIALOG_FLAG_NORMAL, &webui_switch_cb},
         #endif
         {0, _("Startup app"),  "-", RG_DIALOG_FLAG_NORMAL, &startup_app_cb},
+        RG_DIALOG_SEPARATOR,
+        {0, _("About"),        NULL, RG_DIALOG_FLAG_NORMAL, &about_cb},
+        {0, _("Shutdown"),     NULL, RG_DIALOG_FLAG_NORMAL, &shutdown_cb},
         RG_DIALOG_END,
     };
     memcpy(dest, options, sizeof(options));

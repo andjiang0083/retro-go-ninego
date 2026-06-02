@@ -92,8 +92,12 @@ bool rg_input_read_battery_raw(rg_battery_t *out)
         raw_value += esp_adc_cal_raw_to_voltage(value, &adc_chars);
     }
     raw_value /= 4;
+    float v = raw_value * 3.f / 1000.f;
+    float pct = (v - 3.5f) / 0.7f * 100.f;
+    RG_LOGI("BAT ADC=%dmV Bat=%.3fV %.1f%%\n", (int)raw_value, v, RG_MAX(0.f, RG_MIN(100.f, pct)));
     #ifdef RG_BATTERY_CHARGING_PIN
     charging = gpio_get_level(RG_BATTERY_CHARGING_PIN) == 0;
+    if (charging) RG_LOGI("BAT charging detected (GPIO3=LOW)\n");
     #endif
 #elif RG_BATTERY_DRIVER == 2 /* I2C */
     uint8_t data[5];
