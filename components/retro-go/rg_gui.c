@@ -2081,6 +2081,8 @@ void rg_gui_about_menu(void)
         // {1, _("View credits", NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         {2, _("Debug menu"), NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         {3, _("Reset settings"), NULL, RG_DIALOG_FLAG_NORMAL, NULL},
+        RG_DIALOG_SEPARATOR,
+        {5, _("Shutdown"), NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         RG_DIALOG_END,
     };
 
@@ -2108,6 +2110,12 @@ void rg_gui_about_menu(void)
                 break;
             case 4:
                 rg_gui_options_menu();
+                break;
+            case 5:
+                if (rg_gui_confirm(_("Shutdown system?"), NULL, false)) {
+                    rg_system_shutdown();
+                    return;
+                }
                 break;
             default:
                 return;

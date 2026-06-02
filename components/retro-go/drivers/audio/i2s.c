@@ -12,6 +12,10 @@
 #include <driver/gpio.h>
 #include <driver/i2s.h>
 
+#ifdef RG_AUDIO_USE_ES8311
+#include "drivers/audio/es8311.h"
+#endif
+
 #ifdef RG_GPIO_SND_AMP_ENABLE_INVERT
 #define MUTE_ENABLE 1
 #define MUTE_DISABLE 0
@@ -78,13 +82,23 @@ static bool driver_init(int device, int sample_rate)
         if (ret == ESP_OK)
         {
             ret = i2s_set_pin(I2S_NUM_0, &(i2s_pin_config_t) {
+            #ifdef RG_GPIO_SND_MCLK
+                .mck_io_num = RG_GPIO_SND_MCLK,
+            #else
                 .mck_io_num = GPIO_NUM_NC,
+            #endif
                 .bck_io_num = RG_GPIO_SND_I2S_BCK,
                 .ws_io_num = RG_GPIO_SND_I2S_WS,
                 .data_out_num = RG_GPIO_SND_I2S_DATA,
                 .data_in_num = GPIO_NUM_NC
             });
         }
+        #ifdef RG_AUDIO_USE_ES8311
+        if (ret == ESP_OK)
+        {
+            es8311_codec_init();
+        }
+        #endif
         if (ret != ESP_OK)
             state.last_error = esp_err_to_name(ret);
     #else

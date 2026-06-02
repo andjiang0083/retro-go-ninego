@@ -868,6 +868,9 @@ static void shutdown_cleanup(void)
     rg_input_deinit();                        // Now we can shutdown input
     rg_i2c_deinit();                          // Must be after input, sound, and rtc
     rg_display_deinit();                      // Do this very last to reduce flicker time
+#if defined(RG_CUSTOM_PLATFORM_DEINIT)
+    RG_CUSTOM_PLATFORM_DEINIT();
+#endif
 }
 
 void rg_system_shutdown(void)

@@ -246,6 +246,56 @@ static void retro_loop(void)
             }
         }
 
+        // Long-press handlers (checked before menu to avoid blocking)
+        // Emergency: hold OPTION for 3 seconds → shutdown
+        // IMU toggle: hold X (RIGHT) for 1 second → toggle IMU
+        {
+            static int64_t opt_press_start = 0;
+            static int64_t x_press_start = 0;
+            static bool opt_handled = false;
+            static bool x_handled = false;
+
+            if (gui.joystick & RG_KEY_OPTION)
+            {
+                if (!opt_press_start)
+                {
+                    opt_press_start = rg_system_timer();
+                    opt_handled = false;
+                }
+                else if (!opt_handled && rg_system_timer() - opt_press_start > 3000000)
+                {
+                    opt_handled = true;
+                    rg_system_shutdown();
+                    break;
+                }
+            }
+            else
+            {
+                opt_press_start = 0;
+            }
+
+            if (gui.joystick & RG_KEY_X)
+            {
+                if (!x_press_start)
+                {
+                    x_press_start = rg_system_timer();
+                    x_handled = false;
+                }
+                else if (!x_handled && rg_system_timer() - x_press_start > 1000000)
+                {
+                    x_handled = true;
+                    bool enabled = !rg_input_get_imu_enabled();
+                    rg_input_set_imu_enabled(enabled);
+                    rg_gui_alert("IMU", enabled ? "IMU enabled" : "IMU disabled");
+                    redraw_pending = true;
+                }
+            }
+            else
+            {
+                x_press_start = 0;
+            }
+        }
+
         if (joystick & (RG_KEY_MENU|RG_KEY_OPTION))
         {
             if (joystick == RG_KEY_MENU)
