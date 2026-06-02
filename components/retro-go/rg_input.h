@@ -98,5 +98,3 @@ rg_battery_t rg_input_read_battery(void);
 bool rg_input_read_gamepad_raw(uint32_t *out);
 bool rg_input_read_battery_raw(rg_battery_t *out);
 const char *rg_input_get_key_name(rg_key_t key);
-void rg_input_set_imu_enabled(bool enabled);
-bool rg_input_get_imu_enabled(void);

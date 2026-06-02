@@ -48,26 +48,22 @@
 
 // ============================================================================
 // Physical Buttons (GPIO)
+// LEFT (BOOT/GPIO 0) = MENU → main menu in launcher and games
+// RIGHT (PLUS/GPIO 4) = OPTION → secondary action
+// MIDDLE (PWR/GPIO 5) = sleep → handled directly, NOT in gamepad map
 #define RG_GAMEPAD_GPIO_MAP {\
-    {RG_KEY_OPTION, .num = GPIO_NUM_0,  .pullup = 1, .level = 0},\
-    {RG_KEY_MENU,   .num = GPIO_NUM_5,  .pullup = 1, .level = 0},\
-    {RG_KEY_X,      .num = GPIO_NUM_4,  .pullup = 1, .level = 0},\
+    {RG_KEY_MENU,   .num = GPIO_NUM_0,  .pullup = 1, .level = 0},\
+    {RG_KEY_OPTION, .num = GPIO_NUM_4,  .pullup = 1, .level = 0},\
 }
 
-// Recovery: only physical OPTION (BOOT) button triggers recovery
-#define RG_RECOVERY_BTN             RG_KEY_OPTION
+// Recovery: hold LEFT (MENU/GPIO 0) at boot
+#define RG_RECOVERY_BTN             RG_KEY_MENU
 
 // ============================================================================
 // Touch Input (CST816S) — 9-grid mapping
 // ============================================================================
 #define RG_GAMEPAD_TOUCH_CST816S    1
 #define RG_GAMEPAD_TOUCH_I2C_ADDR   0x15
-
-// ============================================================================
-// IMU Input (QMI8658) — tilt to direction
-// ============================================================================
-#define RG_GAMEPAD_IMU_QMI8658      1
-#define RG_GAMEPAD_IMU_I2C_ADDR     0x6B
 
 // ============================================================================
 // Battery

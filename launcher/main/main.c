@@ -7,6 +7,7 @@
 
 #ifdef ESP_PLATFORM
 #include <esp_heap_caps.h>
+#include <driver/gpio.h>
 #endif
 
 #include "applications.h"
@@ -249,11 +250,7 @@ static void retro_loop(void)
         // Long-press handlers
         {
             static int64_t opt_press_start = 0;
-            static int64_t x_press_start = 0;
-            static int64_t menu_press_start = 0;
             static bool opt_handled = false;
-            static bool x_handled = false;
-            static bool menu_handled = false;
 
             // OPTION hold 3s → emergency shutdown
             if (gui.joystick & RG_KEY_OPTION)
@@ -274,55 +271,10 @@ static void retro_loop(void)
             {
                 opt_press_start = 0;
             }
-
-            // X hold 1s → toggle IMU
-            if (gui.joystick & RG_KEY_X)
-            {
-                if (!x_press_start)
-                {
-                    x_press_start = rg_system_timer();
-                    x_handled = false;
-                }
-                else if (!x_handled && rg_system_timer() - x_press_start > 1000000)
-                {
-                    x_handled = true;
-                    bool enabled = !rg_input_get_imu_enabled();
-                    rg_input_set_imu_enabled(enabled);
-                    rg_gui_alert("IMU", enabled ? "IMU enabled" : "IMU disabled");
-                    redraw_pending = true;
-                }
-            }
-            else
-            {
-                x_press_start = 0;
-            }
-
-            // MENU hold 1s → sleep
-            if (gui.joystick & RG_KEY_MENU)
-            {
-                if (!menu_press_start)
-                {
-                    menu_press_start = rg_system_timer();
-                    menu_handled = false;
-                }
-                else if (!menu_handled && rg_system_timer() - menu_press_start > 1000000)
-                {
-                    menu_handled = true;
-                    int bl = rg_display_get_backlight();
-                    rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
-                    rg_input_wait_for_key(RG_KEY_ANY, true, -1);
-                    rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
-                    redraw_pending = true;
-                }
-            }
-            else
-            {
-                menu_press_start = 0;
-            }
         }
 
-        // Short press: OPTION → options menu, MENU → sleep
-        if (joystick == RG_KEY_OPTION)
+        // Menu: MENU (LEFT) or OPTION (RIGHT) both open options menu
+        if (joystick & (RG_KEY_MENU|RG_KEY_OPTION))
         {
             rg_gui_options_menu();
             gui_update_theme();
@@ -330,13 +282,33 @@ static void retro_loop(void)
             rg_settings_commit();
             redraw_pending = true;
         }
-        else if (joystick == RG_KEY_MENU)
+
+        // Sleep: check MIDDLE button (GPIO 5) directly
         {
-            int bl = rg_display_get_backlight();
-            rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
-            rg_input_wait_for_key(RG_KEY_ANY, true, -1);
-            rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
-            redraw_pending = true;
+            static int64_t sleep_press_start = 0;
+            static bool sleep_handled = false;
+            if (!gpio_get_level(GPIO_NUM_5))
+            {
+                if (!sleep_press_start)
+                {
+                    sleep_press_start = rg_system_timer();
+                    sleep_handled = false;
+                }
+                else if (!sleep_handled && rg_system_timer() - sleep_press_start > 500000)
+                {
+                    sleep_handled = true;
+                    int bl = rg_display_get_backlight();
+                    rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
+                    rg_input_wait_for_key(RG_KEY_ANY, false, 2000);
+                    rg_input_wait_for_key(RG_KEY_ANY, true, -1);
+                    rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
+                    redraw_pending = true;
+                }
+            }
+            else
+            {
+                sleep_press_start = 0;
+            }
         }
 
         int64_t start_time = rg_system_timer();

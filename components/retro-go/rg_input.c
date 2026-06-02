@@ -39,14 +39,8 @@ static rg_keymap_serial_t keymap_serial[] = RG_GAMEPAD_SERIAL_MAP;
 static rg_keymap_virt_t keymap_virt[] = RG_GAMEPAD_VIRT_MAP;
 #endif
 
-static bool rg_imu_enabled = false;
-
 #ifdef RG_GAMEPAD_TOUCH_CST816S
 #include "drivers/input/cst816s.h"
-#endif
-
-#ifdef RG_GAMEPAD_IMU_QMI8658
-#include "drivers/input/qmi8658.h"
 #endif
 
 static bool input_task_running = false;
@@ -229,10 +223,6 @@ bool rg_input_read_gamepad_raw(uint32_t *out)
     state |= cst816s_read();
 #endif
 
-#if defined(RG_GAMEPAD_IMU_QMI8658)
-    state |= qmi8658_read();
-#endif
-
     if (out)
         *out = state;
     return true;
@@ -367,12 +357,6 @@ void rg_input_init(void)
                     | RG_KEY_A | RG_KEY_B | RG_KEY_SELECT | RG_KEY_START;
 #endif
 
-#if defined(RG_GAMEPAD_IMU_QMI8658)
-    RG_LOGI("Initializing QMI8658 IMU driver...");
-    qmi8658_init();
-    gamepad_mapped |= RG_KEY_UP | RG_KEY_DOWN | RG_KEY_LEFT | RG_KEY_RIGHT;
-#endif
-
 
 #if RG_BATTERY_DRIVER == 1 /* ADC */
     RG_LOGI("Initializing ADC battery driver...");
@@ -467,14 +451,4 @@ const char *rg_input_get_key_name(rg_key_t key)
     case RG_KEY_NONE: return "None";
     default: return "Unknown";
     }
-}
-
-void rg_input_set_imu_enabled(bool enabled)
-{
-    rg_imu_enabled = enabled;
-}
-
-bool rg_input_get_imu_enabled(void)
-{
-    return rg_imu_enabled;
 }
