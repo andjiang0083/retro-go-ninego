@@ -261,6 +261,13 @@ static void system_monitor_task(void *arg)
         rg_system_set_indicator(RG_INDICATOR_POWER_LOW, (battery.present && battery.level <= 2.f));
         update_indicators(false);
 
+        // Auto shutdown at critical battery level (1% and not charging)
+        if (battery.present && battery.level <= 1.f && !battery.charging)
+        {
+            RG_LOGW("Battery critically low (%.1f%%), shutting down.\n", battery.level);
+            rg_system_shutdown();
+        }
+
         // Try to avoid complex conversions that could allocate, prefer rounding/ceiling if necessary.
         rg_system_log(RG_LOG_DEBUG, NULL, "STACK:%d, HEAP:%d+%d (%d+%d), BUSY:%d%%, FPS:%d (S:%d R:%d+%d), BATT:%d",
             statistics.freeStackMain,

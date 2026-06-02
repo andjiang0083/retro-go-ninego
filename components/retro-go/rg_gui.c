@@ -2184,7 +2184,7 @@ void rg_gui_debug_menu(void)
 
     rg_battery_t battery;
     if (rg_input_read_battery_raw(&battery))
-        snprintf(battery_info, sizeof(battery_info), "%.2f%% | %.2fV", battery.level, battery.volts);
+        snprintf(battery_info, sizeof(battery_info), "%.2f%% | %.2fV%s", battery.level, battery.volts, battery.charging ? " CHG" : "");
     else
         snprintf(battery_info, sizeof(battery_info), "N/A");
 

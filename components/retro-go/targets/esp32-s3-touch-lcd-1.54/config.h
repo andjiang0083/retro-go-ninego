@@ -71,12 +71,14 @@
 
 // ============================================================================
 // Battery
-// ============================================================================
 #define RG_BATTERY_DRIVER           1
 #define RG_BATTERY_ADC_UNIT         ADC_UNIT_1
 #define RG_BATTERY_ADC_CHANNEL      ADC_CHANNEL_0
-#define RG_BATTERY_CALC_PERCENT(raw) (((raw) * 2.f - 3500.f) / (4150.f - 3500.f) * 100.f)
-#define RG_BATTERY_CALC_VOLTAGE(raw) ((raw) * 2.f * 0.001f)
+// Voltage divider: ADC = Batt/3 (2M+1M resistor divider)
+// raw = esp_adc_cal_raw_to_voltage() in mV
+#define RG_BATTERY_CALC_PERCENT(raw) (((raw) * 3.f - 3500.f) / (4200.f - 3500.f) * 100.f)
+#define RG_BATTERY_CALC_VOLTAGE(raw) ((raw) * 3.f * 0.001f)
+#define RG_BATTERY_CHARGING_PIN     GPIO_NUM_3
 
 // ============================================================================
 // I2C Bus (shared: CST816S touch + QMI8658 IMU + ES8311 audio codec)
@@ -116,7 +118,9 @@
 // Battery management
 #define RG_CUSTOM_PLATFORM_INIT()   \
     gpio_set_direction(GPIO_NUM_2, GPIO_MODE_OUTPUT); \
-    gpio_set_level(GPIO_NUM_2, 1)
+    gpio_set_level(GPIO_NUM_2, 1);                    \
+    gpio_set_direction(GPIO_NUM_3, GPIO_MODE_INPUT);  \
+    gpio_set_pull_mode(GPIO_NUM_3, GPIO_PULLUP_ONLY)
 
 #define RG_CUSTOM_PLATFORM_DEINIT() \
     gpio_set_level(GPIO_NUM_2, 0)
