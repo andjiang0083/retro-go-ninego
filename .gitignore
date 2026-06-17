@@ -1,10 +1,12 @@
 __pycache__/
+.DS_Store
 .DS_Store/
 .cache/
 .vscode/
 build/
 
 # ESP32 build
+.hermes/
 /partitions.bin
 /partitions.csv
 /sdkconfig.old
