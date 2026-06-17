@@ -118,6 +118,9 @@ void rg_gui_init(void)
         rg_gui_set_language_id(0);
     if (!rg_gui_set_font(rg_settings_get_number(NS_GLOBAL, SETTING_FONTTYPE, RG_FONT_DEFAULT)))
         rg_gui_set_font(0);
+    // Ensure CJK font is used when language is Chinese
+    if (rg_localization_get_language_id() == RG_LANG_ZH && gui.font_index != RG_FONT_STHEITI_12)
+        rg_gui_set_font(RG_FONT_STHEITI_12);
     rg_gui_set_theme(rg_settings_get_string(NS_GLOBAL, SETTING_THEME, NULL));
     gui.initialized = true;
 }
@@ -1722,6 +1725,11 @@ static rg_gui_event_t language_cb(rg_gui_option_t *option, rg_gui_event_t event)
         if (sel != RG_DIALOG_CANCELLED)
         {
             rg_gui_set_language_id(sel);
+            // Auto-switch font for Chinese (CJK font)
+            if (sel == RG_LANG_ZH)
+                rg_gui_set_font(RG_FONT_STHEITI_12);
+            else if (gui.font_index == RG_FONT_STHEITI_12)
+                rg_gui_set_font(RG_FONT_DEFAULT);
             if (rg_gui_confirm(_("Language changed!"), _("For these changes to take effect you must restart your device.\nrestart now?"), true))
             {
                 rg_system_exit();

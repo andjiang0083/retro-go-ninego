@@ -170,5 +170,5 @@
 #endif
 
 #ifndef RG_FONT_DEFAULT
-#define RG_FONT_DEFAULT RG_FONT_STHEITI_12
+#define RG_FONT_DEFAULT RG_FONT_VERA_11
 #endif
