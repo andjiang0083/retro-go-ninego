@@ -4,103 +4,89 @@
 
 #define ES8311_ADDR         0x18
 
-// ES8311 registers (relevant subset for DAC-only playback)
-#define ES8311_RESET        0x00
-#define ES8311_CLOCK_MANAG  0x01
-#define ES8311_MASTER_SLAVE 0x02
-#define ES8311_GPIO_PIN     0x03
-#define ES8311_SDPIN        0x06
-#define ES8311_SDOUT        0x07
-#define ES8311_SERDATA_CTRL 0x08
-#define ES8311_MISC_CTRL    0x09
-#define ES8311_DAC_CTRL1    0x0A
-#define ES8311_DAC_CTRL2    0x0B
-#define ES8311_DAC_CTRL3    0x0C
-#define ES8311_DAC_CTRL4    0x0D
-#define ES8311_DAC_CTRL5    0x0E
-#define ES8311_DAC_CTRL6    0x0F
-#define ES8311_DAC_CTRL7    0x10
-#define ES8311_DAC_CTRL8    0x11
-#define ES8311_DAC_CTRL9    0x12
-#define ES8311_DAC_CTRL10   0x13
-#define ES8311_DAC_CTRL11   0x14
-#define ES8311_DAC_CTRL12   0x15
-#define ES8311_DAC_CTRL13   0x16
-#define ES8311_DAC_CTRL14   0x17
-#define ES8311_DAC_CTRL15   0x18
-#define ES8311_DAC_CTRL16   0x19
-#define ES8311_DAC_CTRL17   0x1A
-#define ES8311_DAC_CTRL18   0x1B
-#define ES8311_DAC_CTRL19   0x1C
-#define ES8311_DAC_CTRL20   0x1D
-#define ES8311_DAC_CTRL21   0x1E
+// ES8311 registers (from official Espressif es8311_reg.h)
+#define ES8311_RESET_REG00              0x00  // reset digital, csm, clock manager etc.
+#define ES8311_CLK_MANAGER_REG01        0x01  // select clk src for mclk, enable clock for codec
+#define ES8311_CLK_MANAGER_REG02        0x02  // clk divider and clk multiplier
+#define ES8311_CLK_MANAGER_REG03        0x03  // adc fsmode and osr
+#define ES8311_CLK_MANAGER_REG04        0x04  // dac osr
+#define ES8311_CLK_MANAGER_REG05        0x05  // clk divider for adc and dac
+#define ES8311_CLK_MANAGER_REG06        0x06  // bclk inverter and divider
+#define ES8311_CLK_MANAGER_REG07        0x07  // tri-state, lrck divider
+#define ES8311_CLK_MANAGER_REG08        0x08  // lrck divider
+#define ES8311_SDPIN_REG09              0x09  // dac serial digital port
+#define ES8311_SDPOUT_REG0A             0x0A  // adc serial digital port
+#define ES8311_SYSTEM_REG0B             0x0B  // system
+#define ES8311_SYSTEM_REG0C             0x0C  // system
+#define ES8311_SYSTEM_REG0D             0x0D  // system, power up/down
+#define ES8311_SYSTEM_REG0E             0x0E  // system, power up/down
+#define ES8311_SYSTEM_REG0F             0x0F  // system, low power
+#define ES8311_SYSTEM_REG10             0x10  // system
+#define ES8311_SYSTEM_REG11             0x11  // system
+#define ES8311_SYSTEM_REG12             0x12  // system, Enable DAC
+#define ES8311_SYSTEM_REG13             0x13  // system
+#define ES8311_SYSTEM_REG14             0x14  // system, select DMIC, select analog pga gain
+#define ES8311_ADC_REG15                0x15  // ADC, adc ramp rate, dmic sense
+#define ES8311_ADC_REG16                0x16  // ADC
+#define ES8311_ADC_REG17                0x17  // ADC, volume
+#define ES8311_ADC_REG18                0x18  // ADC, alc enable and winsize
+#define ES8311_ADC_REG19                0x19  // ADC, alc maxlevel
+#define ES8311_ADC_REG1A                0x1A  // ADC, alc automute
+#define ES8311_ADC_REG1B                0x1B  // ADC, alc automute, adc hpf s1
+#define ES8311_ADC_REG1C                0x1C  // ADC, equalizer, hpf s2
+#define ES8311_DAC_REG31                0x31  // DAC, mute
+#define ES8311_DAC_REG32                0x32  // DAC, volume
+#define ES8311_DAC_REG33                0x33  // DAC, offset
+#define ES8311_DAC_REG34                0x34  // DAC, drc enable, drc winsize
+#define ES8311_DAC_REG35                0x35  // DAC, drc maxlevel, minilevel
+#define ES8311_DAC_REG37                0x37  // DAC, ramprate
+#define ES8311_GPIO_REG44               0x44  // GPIO, dac2adc for test
+#define ES8311_GP_REG45                 0x45  // GP CONTROL
+#define ES8311_CHD1_REGFD               0xFD  // CHIP ID1
+#define ES8311_CHD2_REGFE               0xFE  // CHIP ID2
+#define ES8311_CHVER_REGFF              0xFF  // VERSION
 
 static void es8311_codec_init(void)
 {
     rg_i2c_init();
 
-    int id = rg_i2c_read_byte(ES8311_ADDR, ES8311_RESET);
-    if (id < 0)
-    {
-        RG_LOGI("ES8311 not detected - audio may be unavailable.\n");
-        return;
-    }
-    RG_LOGI("ES8311 audio codec detected.\n");
+    // --- Three-step reset + power-on (from official Espressif driver) ---
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_RESET_REG00, 0x1F);  // Assert reset
+    rg_usleep(20000);                                            // Wait 20ms
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_RESET_REG00, 0x00);  // De-assert reset
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_RESET_REG00, 0x80);  // Power-on command
 
-    // Reset
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_RESET, 0x10);
-    rg_usleep(10000);
+    // --- Clock configuration ---
+    // 0x3F = enable all internal clocks. Bit 7=0 means MCLK from MCLK pin (GPIO 8).
+    // If audio is silent after this fix, change to 0xBF to use BCLK pin instead.
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_CLK_MANAGER_REG01, 0x3F);
 
-    // Clock Manager: MCLK freq divider for 44100Hz sample rate
-    // Assuming MCLK = 22.5792MHz (typical for ES8311)
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_CLOCK_MANAG, 0x01);
+    // --- Serial port format: I2S 16-bit, slave mode ---
+    // SDPIN reg09: bits[5:2] = 0b11 << 2 = 0x0C (16-bit resolution)
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SDPIN_REG09, 0x0C);
+    // SDPOUT reg0A: same 16-bit resolution
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SDPOUT_REG0A, 0x0C);
 
-    // Master/Slave: I2S slave, MCLK input
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_MASTER_SLAVE, 0x30);
+    // --- Power up analog circuitry ---
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SYSTEM_REG0D, 0x01);  // Power up analog
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SYSTEM_REG0E, 0x02);  // Enable ADC PGA + ADC modulator
 
-    // GPIO: PA control via GPIO2
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_GPIO_PIN, 0x00);
+    // --- Power up DAC and enable headphone drive ---
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SYSTEM_REG12, 0x00);  // Power up DAC
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_SYSTEM_REG13, 0x10);  // Enable HP drive output
 
-    // SDPIN: I2S 16-bit, standard I2S format
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_SDPIN, 0x28);
+    // --- Bypass equalizers (keep signal path clean) ---
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_ADC_REG1C, 0x6A);     // Bypass ADC equalizer, DC offset cancel
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_REG37, 0x08);     // Bypass DAC equalizer
 
-    // SDOUT: I2S out control
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_SDOUT, 0x00);
+    // --- Volume control ---
+    // DAC_REG32: value = (volume% * 256 / 100) - 1. 75% = 191.
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_REG32, 191);
 
-    // Misc control: MCLK = 256*fs
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_MISC_CTRL, 0x00);
-
-    // DAC power up, digital filter enabled
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL1, 0x1B);
-
-    // DAC volume: -6dB to avoid clipping
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL2, 0x10);
-
-    // DAC L/R volume: soft ramp, no mute
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL3, 0x06);
-
-    // DAC soft mute off, DAC L/R selected
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL4, 0x30);
-
-    // Further DAC control registers (set to safe defaults)
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL5, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL6, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL7, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL8, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL9, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL10, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL11, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL12, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL13, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL14, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL15, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL16, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL17, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL18, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL19, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL20, 0x00);
-    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_CTRL21, 0x00);
+    // --- Unmute DAC ---
+    // DAC_REG31: bits 6,5 = mute. 0x00 = unmuted.
+    rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_REG31, 0x00);
 
     rg_usleep(50000);
-    RG_LOGI("ES8311 initialized for DAC playback.\n");
+    RG_LOGI("ES8311 initialized (correct register map).\n");
 }
