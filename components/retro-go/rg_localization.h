@@ -8,9 +8,8 @@
 typedef enum
 {
     RG_LANG_EN = 0,
-    RG_LANG_FR,
-    RG_LANG_DE,
-    RG_LANG_ZH,  // Simplified Chinese
+    RG_LANG_ZH,  // Simplified Chinese (replaces FR)
+    RG_LANG_DE,  // German
 
     RG_LANG_MAX
 } rg_language_t;
