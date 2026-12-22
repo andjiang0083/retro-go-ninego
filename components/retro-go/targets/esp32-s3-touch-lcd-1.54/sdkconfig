@@ -8,7 +8,13 @@ CONFIG_ESPTOOLPY_BAUD_921600B=y
 CONFIG_ESPTOOLPY_BAUD_2MB=n
 CONFIG_ESPTOOLPY_BAUD=921600
 CONFIG_ESPTOOLPY_COMPRESSED=y
-CONFIG_ESPTOOLPY_FLASHMODE="qio"
+# Effective flash mode = DIO: this explicit string OVERRIDES the QIO choice below (sdkconfig.h keeps
+# both; the bootloader configures SPI flash from CONFIG_ESPTOOLPY_FLASHMODE, the string). DIO is the
+# proven-working mode (v1.0.0-v1.0.3 images all built with it). QIO=y is inert while this line exists.
+# Switching to "qio" is an UNVERIFIED hardware change — verify on device before flipping (2026-12-22).
+# NOTE: app-level sdkconfig files (e.g. launcher/sdkconfig) take precedence over SDKCONFIG_DEFAULTS in
+# incremental builds; only clean/release regenerates from this file. Keep both paths consistent.
+CONFIG_ESPTOOLPY_FLASHMODE="dio"
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHFREQ_40M=n
 CONFIG_ESPTOOLPY_FLASHFREQ_26M=n
