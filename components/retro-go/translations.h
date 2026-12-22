@@ -2,7 +2,7 @@
 
 static const char *language_names[RG_LANG_MAX] = {
     [RG_LANG_EN] = "English",
-    [RG_LANG_ZH] = "English",
+    [RG_LANG_ZH] = "Chinese",  // exonym: 「中文」 needs CJK glyphs, but this menu is also browsed from EN/DE with a Latin font (no CJK coverage) → would render blank
     [RG_LANG_DE] = "Deutsch",
 };
 
