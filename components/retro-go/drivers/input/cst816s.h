@@ -23,9 +23,6 @@ static const uint32_t cst816s_zone_map[3][3] = {
     {RG_KEY_START,  RG_KEY_DOWN,  RG_KEY_B},
 };
 
-static bool cst816s_touched = false;
-static int cst816s_touch_x = -1;
-static int cst816s_touch_y = -1;
 static int64_t cst816s_start_time = 0;
 
 static void cst816s_init(void)
@@ -66,17 +63,11 @@ static uint32_t cst816s_read(void)
     // Byte 0: status, Byte 1: ?, Byte 2: touch count (lower nibble)
     // Byte 3: X high, Byte 4: X low, Byte 5: Y high, Byte 6: Y low
     if (!rg_i2c_read(CST816S_ADDR, CST8xx_REG_STATUS, buf, 13))
-    {
-        cst816s_touched = false;
         return 0;
-    }
 
     int points = buf[2] & 0x0F;
     if (points == 0 || buf[2] == 0xFF)
-    {
-        cst816s_touched = false;
         return 0;
-    }
 
     int x = ((buf[CST8xx_REG_XPOS_HIGH] & 0x0F) << 8) | buf[CST8xx_REG_XPOS_LOW];
     int y = ((buf[CST8xx_REG_YPOS_HIGH] & 0x0F) << 8) | buf[CST8xx_REG_YPOS_LOW];
@@ -84,10 +75,6 @@ static uint32_t cst816s_read(void)
     // Clamp to screen bounds
     if (x >= 240) x = 239;
     if (y >= 240) y = 239;
-
-    cst816s_touched = true;
-    cst816s_touch_x = x;
-    cst816s_touch_y = y;
 
     int col = x / ZONE_SIZE;
     int row = y / ZONE_SIZE;
