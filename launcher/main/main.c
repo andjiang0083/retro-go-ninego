@@ -247,34 +247,48 @@ static void retro_loop(void)
             }
         }
 
-        // Long-press handlers
+        // OPTION (RIGHT): fresh press + hold 3s → emergency shutdown; release before 3s → options menu.
+        // Release-edge menu: rg_gui_options_menu() is modal and blocks this loop, so opening it
+        // while OPTION is held would make the 3s timer unreachable (old bug). Press-edge detection
+        // also stops a hold straddling a modal menu from arming the shutdown timer.
         {
             static int64_t opt_press_start = 0;
             static bool opt_handled = false;
+            static bool opt_was_down = false;
 
-            // OPTION hold 3s → emergency shutdown
-            if (gui.joystick & RG_KEY_OPTION)
+            bool opt_down = gui.joystick & RG_KEY_OPTION;
+
+            if (opt_down && !opt_was_down)
             {
-                if (!opt_press_start)
-                {
-                    opt_press_start = rg_system_timer();
-                    opt_handled = false;
-                }
-                else if (!opt_handled && rg_system_timer() - opt_press_start > 3000000)
-                {
-                    opt_handled = true;
-                    rg_system_shutdown();
-                    break;
-                }
+                opt_press_start = rg_system_timer();
+                opt_handled = false;
             }
-            else
+
+            if (opt_down && !opt_handled && opt_press_start &&
+                rg_system_timer() - opt_press_start > 3000000)
             {
+                opt_handled = true;
+                rg_system_shutdown();
+                break;
+            }
+
+            if (!opt_down && opt_was_down && opt_press_start && !opt_handled)
+            {
+                // Released before 3s → short press → options menu
+                rg_gui_options_menu();
+                gui_update_theme();
+                gui_save_config();
+                rg_settings_commit();
+                redraw_pending = true;
                 opt_press_start = 0;
+                opt_handled = false;
             }
+
+            opt_was_down = opt_down;
         }
 
-        // Menu: MENU (LEFT) or OPTION (RIGHT) both open options menu
-        if (joystick & (RG_KEY_MENU|RG_KEY_OPTION))
+        // MENU (LEFT): press → options menu (opens on press, as before)
+        if (joystick & RG_KEY_MENU)
         {
             rg_gui_options_menu();
             gui_update_theme();
@@ -299,8 +313,32 @@ static void retro_loop(void)
                     sleep_handled = true;
                     int bl = rg_display_get_backlight();
                     rg_display_set_backlight(RG_DISPLAY_BACKLIGHT_MIN);
-                    rg_input_wait_for_key(RG_KEY_ANY, false, 2000);
-                    rg_input_wait_for_key(RG_KEY_ANY, true, -1);
+
+                    // GPIO5 (PWR) is not in the gamepad keymap, so rg_input_wait_for_key()
+                    // can never observe it — poll the GPIO directly.
+                    // 1) Wait for PWR release (max 2s) so the triggering hold doesn't wake instantly
+                    int64_t release_deadline = rg_system_timer() + 2000000;
+                    while (!gpio_get_level(GPIO_NUM_5) && rg_system_timer() < release_deadline)
+                        rg_task_delay(20);
+
+                    // 2) Wait for wake: PWR pressed again (after a release), or any touch/physical key
+                    bool pwr_released = gpio_get_level(GPIO_NUM_5) != 0;
+                    while (true)
+                    {
+                        bool pwr_pressed = gpio_get_level(GPIO_NUM_5) == 0;
+                        if (pwr_pressed && pwr_released)
+                            break;
+                        if (!pwr_pressed)
+                            pwr_released = true;
+                        if (rg_input_key_is_pressed(RG_KEY_ANY))
+                            break;
+                        rg_task_delay(50);
+                    }
+
+                    // 3) Drain the wake event so it doesn't latch as a phantom keypress
+                    while (rg_input_key_is_pressed(RG_KEY_ANY))
+                        rg_task_delay(20);
+
                     rg_display_set_backlight(bl > RG_DISPLAY_BACKLIGHT_MIN ? bl : 50);
                     redraw_pending = true;
                 }
