@@ -206,6 +206,22 @@ static void retro_loop(void)
     bookmarks_init();
     // browser_init();
 
+    // PWR (GPIO5) is polled raw by the sleep logic below but is deliberately NOT in the
+    // gamepad keymap (see target config.h: "handled directly"), so nothing else configures
+    // it. A floating pin reads random LOWs and false-triggers sleep — observed 2026-12-22:
+    // backlight dropped to 1% ~1s after boot and the value got persisted. Configure
+    // input+pull-up so LOW means a real button press (buttons wire to GND, like GPIO0/4).
+    {
+        gpio_config_t pwr_cfg = {
+            .pin_bit_mask = 1ULL << GPIO_NUM_5,
+            .mode = GPIO_MODE_INPUT,
+            .pull_up_en = GPIO_PULLUP_ENABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
+        };
+        gpio_config(&pwr_cfg);
+    }
+
 #ifdef RG_ENABLE_NETWORKING
     rg_network_init();
     if (rg_settings_get_number(NS_APP, SETTING_WEBUI, true))
