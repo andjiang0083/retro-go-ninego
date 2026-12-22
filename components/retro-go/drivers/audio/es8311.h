@@ -60,6 +60,10 @@ static void es8311_codec_init(void)
     // 0x3F = enable all internal clocks. Bit 7=0 means MCLK from MCLK pin (GPIO 8).
     // If audio is silent after this fix, change to 0xBF to use BCLK pin instead.
     rg_i2c_write_byte(ES8311_ADDR, ES8311_CLK_MANAGER_REG01, 0x3F);
+    // NOTE (hardware verification item): REG02-08 clock dividers are left at chip defaults and
+    // driver_set_sample_rates() does not reconfigure the codec. Verify on hardware across sample
+    // rate changes (e.g. 48kHz game → 44.1kHz game): pitch drift or silence there means the clock
+    // manager registers must be recomputed for the new rate in set_sample_rate. Don't change blind.
 
     // --- Serial port format: I2S 16-bit, slave mode ---
     // SDPIN reg09: bits[5:2] = 0b11 << 2 = 0x0C (16-bit resolution)
@@ -88,5 +92,13 @@ static void es8311_codec_init(void)
     rg_i2c_write_byte(ES8311_ADDR, ES8311_DAC_REG31, 0x00);
 
     rg_usleep(50000);
-    RG_LOGI("ES8311 initialized (correct register map).\n");
+
+    // Chip ID readback for field diagnostics (a dead I2C bus reads 0x00/0xFF).
+    uint8_t id1 = rg_i2c_read_byte(ES8311_ADDR, ES8311_CHD1_REGFD);
+    uint8_t id2 = rg_i2c_read_byte(ES8311_ADDR, ES8311_CHD2_REGFE);
+    uint8_t ver = rg_i2c_read_byte(ES8311_ADDR, ES8311_CHVER_REGFF);
+    if (id1 == 0x00 || id1 == 0xFF)
+        RG_LOGW("ES8311 not detected on I2C (FD=%02X FE=%02X FF=%02X)\n", id1, id2, ver);
+    else
+        RG_LOGI("ES8311 initialized (ID=%02X%02X ver=%02X)\n", id1, id2, ver);
 }
